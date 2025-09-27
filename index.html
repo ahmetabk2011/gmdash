@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geometry Dash</title>
+    <style>
+        * { 
+            margin: 0; 
+            padding: 0; 
+            box-sizing: border-box; 
+        }
+        
+        body {
+            background: linear-gradient(45deg, #1a1a2e, #16213e, #0f3460);
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(180deg, #87CEEB 0%, #4169E1 50%, #000080 100%);
+            overflow: hidden;
+        }
+        
+        #gameCanvas {
+            display: block;
+            background: linear-gradient(180deg, #87CEEB 0%, #4169E1 50%, #000080 100%);
+        }
+        
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            z-index: 100;
+        }
+        
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            display: none;
+            z-index: 1000;
+            border: 3px solid #4CAF50;
+            box-shadow: 0 0 30px rgba(76, 175, 80, 0.5);
+        }
+        
+        #startScreen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            z-index: 1000;
+            border: 3px solid #FF6B6B;
+            box-shadow: 0 0 30px rgba(255, 107, 107, 0.5);
+        }
+        
+        .btn {
+            background: linear-gradient(45deg, #FF6B6B, #FF5252);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(255, 107, 107, 0.3);
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 107, 107, 0.5);
+        }
+        
+        #instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: white;
+            font-size: 16px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            z-index: 100;
+        }
+        
+        .star {
+            position: absolute;
+            color: yellow;
+            font-size: 20px;
+            animation: twinkle 2s infinite alternate;
+            pointer-events: none;
+        }
+        
+        @keyframes twinkle {
+            from { opacity: 0.3; }
+            to { opacity: 1; }
+        }
+        
+        #progressBar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 5px;
+            background: linear-gradient(90deg, #4CAF50, #45a049);
+            transition: width 0.1s ease;
+            z-index: 50;
+        }
+        
+        @media (max-width: 768px) {
+            #ui {
+                font-size: 18px;
+            }
+            
+            #instructions {
+                font-size: 14px;
+            }
+            
+            .btn {
+                font-size: 16px;
+                padding: 12px 25px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="progressBar"></div>
+        
+        <div id="ui">
+            <div>📊 Skor: <span id="score">0</span></div>
+            <div>🎯 En Yüksek: <span id="highScore">0</span></div>
+        </div>
+        
+        <div id="instructions">
+            🖱️ Tıkla / 📱 Dokun / ⏳ Space: Zıpla<br>
+            🎵 Ritmi takip et ve engelleri geç!
+        </div>
+        
+        <div id="startScreen">
+            <h1 style="color: #4CAF50; margin-bottom: 20px; font-size: 3em;">🔥 GEOMETRY DASH 🔥</h1>
+            <p style="margin-bottom: 30px; font-size: 1.2em;">Ritmi takip et, engelleri geç, sınırları aş!</p>
+            <button class="btn" onclick="startGame()">🚀 Oyuna Başla</button>
+            <div style="margin-top: 20px; font-size: 14px; opacity: 0.8;">
+                Küpünüzü kontrol edin ve mükemmel zamanlama ile zıplayın!
+            </div>
+        </div>
+        
+        <div id="gameOver">
+            <h2 style="color: #FF6B6B; margin-bottom: 20px;">💥 GAME OVER 💥</h2>
+            <p style="margin-bottom: 20px;">Skorunuz: <span id="finalScore">0</span></p>
+            <p style="margin-bottom: 30px;">İlerleme: <span id="progressPercent">0</span>%</p>
+            <button class="btn" onclick="restartGame()">🔄 Tekrar Dene</button>
+            <button class="btn" onclick="backToMenu()" style="background: linear-gradient(45deg, #4CAF50, #45a049);">🏠 Ana Menü</button>
+        </div>
+    </div>
+
+    <script>
+        // HTML5 Audio API - Ses sistemi
+        const sounds = {
+            // Base64 encoded kısa ses dosyaları (gerçek sesler için)
+            jump: new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFA=='),
+            crash: new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFA=='),
+            pickup: new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFApGn+HyvmEaBTuU2fPCdygGJHfH8N2QQAoUXrTp66hVFA=='),
+            backgroundMusic: null
+        };
+        
+        // Ses sistemi için yardımcı fonksiyonlar
+        function createBeepSound(frequency = 800, duration = 100) {
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+            oscillator.type = 'square';
+            
+            gainNode.gain.setValueAtTime(0, audioContext.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0.1, audioContext.currentTime + 0.01);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration/1000);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + duration/1000);
+        }
+        
+        // Ses ayarları
+        function setupSounds() {
+            // Volume ayarları
+            if (sounds.jump) sounds.jump.volume = 0.3;
+            if (sounds.crash) sounds.crash.volume = 0.4;
+            if (sounds.pickup) sounds.pickup.volume = 0.2;
+            
+            // Basit arka plan müziği - electronic beat
+            sounds.backgroundMusic = {
+                isPlaying: false,
+                interval: null,
+                start: function() {
+                    if (this.isPlaying) return;
+                    this.isPlaying = true;
+                    
+                    const beats = [330, 0, 440, 0, 330, 0, 550, 220]; // Electronic pattern
+                    let beatIndex = 0;
+                    
+                    this.interval = setInterval(() => {
+                        if (!gameState.isPlaying) return;
+                        
+                        const freq = beats[beatIndex];
+                        if (freq > 0) {
+                            createBeepSound(freq, 150);
+                        }
+                        
+                        beatIndex = (beatIndex + 1) % beats.length;
+                    }, 250); // 240 BPM
+                },
+                stop: function() {
+                    this.isPlaying = false;
+                    if (this.interval) {
+                        clearInterval(this.interval);
+                        this.interval = null;
+                    }
+                }
+            };
+        }
+        
+        // Ses çalma fonksiyonları
+        function playJumpSound() {
+            createBeepSound(800, 80);
+        }
+        
+        function playCrashSound() {
+            createBeepSound(150, 300);
+            setTimeout(() => createBeepSound(100, 200), 100);
+        }
+        
+        function playPickupSound() {
+            createBeepSound(1200, 60);
+        }
+        
+        function playPowerupSound() {
+            createBeepSound(440, 100);
+            setTimeout(() => createBeepSound(554, 100), 120);
+            setTimeout(() => createBeepSound(659, 100), 240);
+        }
+        
+        // Sesleri hazırla
+        setupSounds();
+        
+        // Oyun değişkenleri
+        let canvas = document.getElementById('gameCanvas');
+        let ctx = canvas.getContext('2d');
+        
+        // Canvas boyutlandırma
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        
+        let gameState = {
+            isPlaying: false,
+            score: 0,
+            highScore: localStorage.getItem('geometryDashHighScore') || 0,
+            gameSpeed: 6,
+            
+            player: {
+                x: 150,
+                y: canvas.height - 120,
+                width: 40,
+                height: 40,
+                velocityY: 0,
+                jumpPower: -18,
+                gravity: 0.8,
+                isOnGround: false,
+                rotation: 0,
+                trail: []
+            },
+            
+            obstacles: [],
+            particles: [],
+            backgrounds: [],
+            
+            camera: {
+                x: 0,
+                shake: 0
+            }
+        };
+        
+        // Yüksek skoru güncelle
+        document.getElementById('highScore').textContent = gameState.highScore;
+        
+        // Arka plan nesneleri
+        class BackgroundObject {
+            constructor() {
+                this.x = canvas.width + Math.random() * 500;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 3 + 1;
+                this.speed = Math.random() * 2 + 1;
+                this.opacity = Math.random() * 0.5 + 0.3;
+            }
+            
+            update() {
+                this.x -= this.speed;
+                if (this.x < -10) {
+                    this.x = canvas.width + Math.random() * 500;
+                    this.y = Math.random() * canvas.height;
+                }
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.opacity;
+                ctx.fillStyle = 'white';
+                ctx.fillRect(this.x - gameState.camera.x * 0.3, this.y, this.size, this.size);
+                ctx.restore();
+            }
+        }
+        
+        // Engel sınıfı
+        class Obstacle {
+            constructor(x, y, width, height, type = 'normal') {
+                this.x = x;
+                this.y = y;
+                this.width = width;
+                this.height = height;
+                this.type = type;
+                this.color = type === 'spike' ? '#FF4444' : '#333';
+            }
+            
+            update() {
+                this.x -= gameState.gameSpeed;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.translate(-gameState.camera.shake, 0);
+                
+                if (this.type === 'spike') {
+                    // Çivi çiz
+                    ctx.fillStyle = this.color;
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y + this.height);
+                    ctx.lineTo(this.x + this.width/2, this.y);
+                    ctx.lineTo(this.x + this.width, this.y + this.height);
+                    ctx.closePath();
+                    ctx.fill();
+                    
+                    // Glow efekti
+                    ctx.shadowColor = this.color;
+                    ctx.shadowBlur = 10;
+                    ctx.fill();
+                } else {
+                    // Normal blok
+                    ctx.fillStyle = this.color;
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                    
+                    // Gradient efekt
+                    let gradient = ctx.createLinearGradient(this.x, this.y, this.x, this.y + this.height);
+                    gradient.addColorStop(0, '#555');
+                    gradient.addColorStop(1, '#111');
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                }
+                
+                ctx.restore();
+            }
+        }
+        
+        // Parçacık efekti
+        class Particle {
+            constructor(x, y, color = '#4CAF50') {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 10;
+                this.vy = (Math.random() - 0.5) * 10;
+                this.size = Math.random() * 4 + 2;
+                this.life = 1.0;
+                this.color = color;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.3;
+                this.life -= 0.02;
+                this.size *= 0.98;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        
+        // Oyuncu çiz
+        function drawPlayer() {
+            let player = gameState.player;
+            
+            ctx.save();
+            ctx.translate(-gameState.camera.shake, 0);
+            ctx.translate(player.x + player.width/2, player.y + player.height/2);
+            ctx.rotate(player.rotation);
+            
+            // Ana küp
+            let gradient = ctx.createLinearGradient(-player.width/2, -player.height/2, player.width/2, player.height/2);
+            gradient.addColorStop(0, '#4CAF50');
+            gradient.addColorStop(1, '#2E7D32');
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(-player.width/2, -player.height/2, player.width, player.height);
+            
+            // Glow efekti
+            ctx.shadowColor = '#4CAF50';
+            ctx.shadowBlur = 15;
+            ctx.fillRect(-player.width/2, -player.height/2, player.width, player.height);
+            
+            // İç detay
+            ctx.fillStyle = '#66BB6A';
+            ctx.fillRect(-player.width/2 + 5, -player.height/2 + 5, player.width - 10, player.height - 10);
+            
+            ctx.restore();
+            
+            // İz efekti
+            player.trail.push({x: player.x + player.width/2, y: player.y + player.height/2});
+            if (player.trail.length > 10) player.trail.shift();
+            
+            for (let i = 0; i < player.trail.length; i++) {
+                ctx.save();
+                ctx.globalAlpha = i / player.trail.length * 0.5;
+                ctx.fillStyle = '#4CAF50';
+                let size = (i / player.trail.length) * 8;
+                ctx.beginPath();
+                ctx.arc(player.trail[i].x, player.trail[i].y, size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        
+        // Zemin çiz
+        function drawGround() {
+            ctx.save();
+            ctx.translate(-gameState.camera.shake, 0);
+            
+            let groundY = canvas.height - 80;
+            let gradient = ctx.createLinearGradient(0, groundY, 0, canvas.height);
+            gradient.addColorStop(0, '#2E7D32');
+            gradient.addColorStop(1, '#1B5E20');
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, groundY, canvas.width, 80);
+            
+            // Grid pattern
+            ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+            ctx.lineWidth = 1;
+            for (let x = (gameState.camera.x * 0.5) % 40; x < canvas.width; x += 40) {
+                ctx.beginPath();
+                ctx.moveTo(x, groundY);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+            
+            ctx.restore();
+        }
+        
+        // Engel oluştur
+        function spawnObstacle() {
+            let types = ['normal', 'spike'];
+            let type = types[Math.floor(Math.random() * types.length)];
+            
+            if (type === 'spike') {
+                gameState.obstacles.push(new Obstacle(
+                    canvas.width + 50,
+                    canvas.height - 120,
+                    30,
+                    40,
+                    'spike'
+                ));
+            } else {
+                gameState.obstacles.push(new Obstacle(
+                    canvas.width + 50,
+                    canvas.height - 160,
+                    40,
+                    40,
+                    'normal'
+                ));
+            }
+        }
+        
+        // Çarpışma kontrolü
+        function checkCollision() {
+            let player = gameState.player;
+            
+            for (let obstacle of gameState.obstacles) {
+                if (player.x < obstacle.x + obstacle.width &&
+                    player.x + player.width > obstacle.x &&
+                    player.y < obstacle.y + obstacle.height &&
+                    player.y + player.height > obstacle.y) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        
+        // Oyuncu güncelle
+        function updatePlayer() {
+            let player = gameState.player;
+            
+            // Yerçekimi
+            player.velocityY += player.gravity;
+            player.y += player.velocityY;
+            
+            // Zemin kontrolü
+            let groundY = canvas.height - 120;
+            if (player.y >= groundY) {
+                player.y = groundY;
+                player.velocityY = 0;
+                player.isOnGround = true;
+            } else {
+                player.isOnGround = false;
+            }
+            
+            // Rotasyon
+            if (!player.isOnGround) {
+                player.rotation += 0.2;
+            } else {
+                player.rotation = 0;
+            }
+        }
+        
+        // Oyun güncelleme
+        function updateGame() {
+            if (!gameState.isPlaying) return;
+            
+            updatePlayer();
+            
+            // Engelleri güncelle
+            gameState.obstacles = gameState.obstacles.filter(obstacle => {
+                obstacle.update();
+                return obstacle.x > -obstacle.width;
+            });
+            
+            // Parçacıkları güncelle
+            gameState.particles = gameState.particles.filter(particle => {
+                particle.update();
+                return particle.life > 0;
+            });
+            
+            // Arka plan güncelle
+            gameState.backgrounds.forEach(bg => bg.update());
+            
+            // Engel spawn
+            if (Math.random() < 0.015) {
+                spawnObstacle();
+            }
+            
+            // Skor artır
+            gameState.score += 1;
+            
+            // Hız artır
+            if (gameState.score % 500 === 0) {
+                gameState.gameSpeed += 0.5;
+            }
+            
+            // Kamera shake azalt
+            gameState.camera.shake *= 0.9;
+            
+            // Çarpışma kontrolü
+            if (checkCollision()) {
+                gameOver();
+            }
+            
+            // UI güncelle
+            document.getElementById('score').textContent = gameState.score;
+            
+            // İlerleme çubuğu
+            let progress = Math.min((gameState.score / 2000) * 100, 100);
+            document.getElementById('progressBar').style.width = progress + '%';
+        }
+        
+        // Oyun çiz
+        function drawGame() {
+            // Arka planı temizle
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Arka plan gradyanı
+            let gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(0.5, '#4169E1');
+            gradient.addColorStop(1, '#000080');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Arka plan nesneleri
+            gameState.backgrounds.forEach(bg => bg.draw());
+            
+            // Zemin
+            drawGround();
+            
+            // Engeller
+            gameState.obstacles.forEach(obstacle => obstacle.draw());
+            
+            // Parçacıklar
+            gameState.particles.forEach(particle => particle.draw());
+            
+            // Oyuncu
+            drawPlayer();
+        }
+        
+        // Zıplama
+        function jump() {
+            if (gameState.player.isOnGround) {
+                gameState.player.velocityY = gameState.player.jumpPower;
+                gameState.player.isOnGround = false;
+                
+                // Zıplama sesi
+                playJumpSound();
+                
+                // Parçacık efekti
+                for (let i = 0; i < 8; i++) {
+                    gameState.particles.push(new Particle(
+                        gameState.player.x + gameState.player.width/2,
+                        gameState.player.y + gameState.player.height,
+                        '#4CAF50'
+                    ));
+                }
+            }
+        }
+        
+        // Oyun başlat
+        function startGame() {
+            document.getElementById('startScreen').style.display = 'none';
+            gameState.isPlaying = true;
+            
+            // Arka plan müziğini başlat
+            sounds.backgroundMusic.start();
+            
+            // Arka plan nesnelerini oluştur
+            for (let i = 0; i < 50; i++) {
+                gameState.backgrounds.push(new BackgroundObject());
+            }
+        }
+        
+        // Oyun bitir
+        function gameOver() {
+            gameState.isPlaying = false;
+            sounds.backgroundMusic.stop();
+            
+            // Çarpışma sesi
+            playCrashSound();
+            
+            // Patlama efekti
+            for (let i = 0; i < 20; i++) {
+                gameState.particles.push(new Particle(
+                    gameState.player.x + gameState.player.width/2,
+                    gameState.player.y + gameState.player.height/2,
+                    '#FF4444'
+                ));
+            }
+            
+            // Kamera shake
+            gameState.camera.shake = 20;
+            
+            // Yüksek skor kontrolü
+            if (gameState.score > gameState.highScore) {
+                gameState.highScore = gameState.score;
+                localStorage.setItem('geometryDashHighScore', gameState.highScore);
+                // Yeni rekor sesi
+                setTimeout(() => playPowerupSound(), 500);
+            }
+            
+            // Game over ekranını göster
+            document.getElementById('finalScore').textContent = gameState.score;
+            document.getElementById('progressPercent').textContent = Math.floor((gameState.score / 2000) * 100);
+            document.getElementById('gameOver').style.display = 'block';
+        }
+        
+        // Oyunu yeniden başlat
+        function restartGame() {
+            gameState.score = 0;
+            gameState.gameSpeed = 6;
+            gameState.obstacles = [];
+            gameState.particles = [];
+            gameState.player.x = 150;
+            gameState.player.y = canvas.height - 120;
+            gameState.player.velocityY = 0;
+            gameState.player.rotation = 0;
+            gameState.player.trail = [];
+            gameState.camera.shake = 0;
+            
+            document.getElementById('gameOver').style.display = 'none';
+            document.getElementById('highScore').textContent = gameState.highScore;
+            gameState.isPlaying = true;
+            
+            // Müziği yeniden başlat
+            sounds.backgroundMusic.start();
+        }
+        
+        // Ana menüye dön
+        function backToMenu() {
+            document.getElementById('gameOver').style.display = 'none';
+            document.getElementById('startScreen').style.display = 'block';
+            
+            // Müziği durdur
+            sounds.backgroundMusic.stop();
+            
+            // Oyunu sıfırla
+            gameState.score = 0;
+            gameState.gameSpeed = 6;
+            gameState.obstacles = [];
+            gameState.particles = [];
+            gameState.backgrounds = [];
+            gameState.player.x = 150;
+            gameState.player.y = canvas.height - 120;
+            gameState.player.velocityY = 0;
+            gameState.player.rotation = 0;
+            gameState.player.trail = [];
+        }
+        
+        // Event listeners
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                if (gameState.isPlaying) jump();
+            }
+        });
+        
+        canvas.addEventListener('click', () => {
+            if (gameState.isPlaying) jump();
+        });
+        
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (gameState.isPlaying) jump();
+        });
+        
+        // Ana oyun döngüsü
+        function gameLoop() {
+            updateGame();
+            drawGame();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Oyunu başlat
+        gameLoop();
+    </script>
+</body>
+</html>
